@@ -22,8 +22,6 @@
 - Chờ người dùng chạy thử in thật trên máy in kho.
 
 ## Trang phụ: tem-100x100/ (dự án riêng, 12/12/2026)
-- Thư mục `tem-100x100/` là trang in tem 100x100 độc lập, KHÔNG dùng chung code với trang A5.
-- Đọc Google Sheet "In tem 100x100 - Data" id `1GJ8CZ55Nytio0QaHDnKDugC1ClPumGidzqaJ8bST7Oo` (chia sẻ xem bằng link) qua gviz CSV.
-- Sheet1: Mã kho | Mã sản phẩm | Tên sản phẩm | Số lượng SP | Số kiện | Ghi chú. Sheet2: Mã kho | Kho phát cuối | Địa chỉ.
-- Mỗi dòng Sheet1 in N tem (Kiện i/N), ghép Kho phát cuối theo Mã kho; barcode CODE128 mã SP. Có nhập file Excel thay thế.
-- KTT phát cuối: ưu tiên Sheet2; mã kho không có thì lấy từ "5. TUYẾN BHX" (Google Sheet "Xử lý Bill đối tác KDN HCM 2027" id `1E6UVyPEmdrDWVZhnvpmJekn3PQdwz-FBKtz59iRQJg4`). Trang đọc tab "TUYEN BHX" trong sheet data (IMPORTRANGE), lỗi thì dùng `tem-100x100/tuyen-bhx.csv` (bản chụp 12/12/2026, 66 kho).
+- Thư mục `tem-100x100/` là trang in tem 100x100 độc lập, KHÔNG dùng chung code với trang A5. Bố cục tem theo trang in tem KDN (xu-ly-bill-kdn-hcm/in-tem): dải đen NCC + ngày, KTT phát cuối, SỐ KIỆN, Mã kho to, i/N, Tên kho, QR Bill + Sản phẩm.
+- Nhập trực tiếp trên trang (không dùng Sheet): Nhà cung cấp, Mã kho, nhiều dòng Sản phẩm | Số kiện | Bill. Trùng mã kho gom chung, đánh số 1/N…N/N theo tổng kiện. Danh sách lưu localStorage `intem100_list`.
+- KTT phát cuối / Tên kho tự tra: `../tuyen.csv` (Tuyến tổng hợp) → "5. TUYẾN BHX" (tab "TUYEN BHX" IMPORTRANGE trong sheet `1GJ8CZ55Nytio0QaHDnKDugC1ClPumGidzqaJ8bST7Oo`, dự phòng `tem-100x100/tuyen-bhx.csv`). Không có thì nhập tay ô KTT.
