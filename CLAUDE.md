@@ -16,5 +16,7 @@
 - In bằng window.print() theo máy in mặc định của Windows; in không hộp thoại bằng Chrome `--kiosk-printing`.
 - Giao diện cùng bộ màu với dashboard đơn Online (nền chàm, thẻ oải hương, Lexend). Tem in đen trắng, Arial đậm.
 
+- Khổ giấy chọn được: A5 ngang (mặc định), 100x100, 100x70 (ngang). Ô "Khổ giấy" lưu vào localStorage `tk-khogiay`; @page đổi động qua `<style id="pageStyle">`; CSS riêng cho class `.k100x100`, `.k100x70` (cùng bố cục, thu nhỏ hàng/viền/chữ).
+
 ## Việc còn mở
 - Chờ người dùng chạy thử in thật trên máy in kho.

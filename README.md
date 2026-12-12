@@ -1,6 +1,6 @@
 # In tem kiện A5
 
-Trang in tem kiện khổ **A5 ngang** cho Kho vận Hồ Chí Minh, chạy trên GitHub Pages.
+Trang in tem kiện, chọn khổ **A5 ngang**, **100x100 mm** hoặc **100x70 mm**, cho Kho vận Hồ Chí Minh, chạy trên GitHub Pages.
 
 ## Cách dùng
 1. Nhập **Mã kho** → trang tự hiện Tên kho và Lộ trình.
@@ -29,5 +29,5 @@ Cập nhật `tuyen.csv` khi file tuyến thay đổi: nhờ Claude chạy lại
 
 ## In thẳng ra máy in (không hiện hộp thoại)
 1. Windows: Cài đặt → Bluetooth & thiết bị → **Máy in & máy quét** → chọn máy in → **Đặt làm mặc định** (tắt "Để Windows quản lý máy in mặc định").
-2. Lần đầu in: chọn khổ **A5**, hướng **Ngang**, lề **Không có**, bỏ tích "Đầu trang và chân trang".
+2. Lần đầu in: chọn khổ giấy đúng với khổ đã chọn trên trang (A5 ngang / 100x100 / 100x70), lề **Không có**, bỏ tích "Đầu trang và chân trang".
 3. Tạo lối tắt Chrome → chuột phải → Properties → ô **Target** thêm vào cuối: ` --kiosk-printing` → mở trang bằng lối tắt này. Bấm in là Chrome in thẳng ra máy in mặc định.
