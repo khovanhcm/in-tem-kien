@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>In tem 100x100</title>
+<script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+  :root { --blue:#1a2a8c; --yellow:#ffd200; --line:#d9dce6; --muted:#667; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: Arial, Helvetica, sans-serif; color:#1b1d26; background:#f4f5f9; }
+  header { display:flex; align-items:center; gap:12px; padding:10px 18px; background:#fff; border-bottom:1px solid var(--line); }
+  header img { height:36px; border-radius:4px; }
+  header h1 { font-size:18px; margin:0; color:var(--blue); }
+  main { padding:16px 18px; max-width:1200px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:8px; padding:14px; margin-bottom:14px; }
+  .row { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+  input[type=text], input[type=date], select { padding:8px 10px; border:1px solid var(--line); border-radius:6px; font-size:14px; }
+  #sheetId { width:420px; max-width:100%; }
+  button { padding:9px 16px; border:0; border-radius:6px; font-size:14px; font-weight:bold; cursor:pointer; background:var(--blue); color:#fff; }
+  button.alt { background:#fff; color:var(--blue); border:1px solid var(--blue); }
+  button.print { background:var(--yellow); color:#1b1d26; font-size:16px; }
+  button:disabled { opacity:.5; cursor:default; }
+  .msg { font-size:13px; color:var(--muted); margin-top:8px; white-space:pre-line; }
+  .msg.err { color:#c0262d; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th, td { border-bottom:1px solid var(--line); padding:6px 8px; text-align:left; }
+  th { background:#f0f2f8; position:sticky; top:0; }
+  td.num, th.num { text-align:right; }
+  .warn { color:#c0262d; font-weight:bold; }
+  .tablewrap { max-height:380px; overflow:auto; border:1px solid var(--line); border-radius:6px; }
+  .stat { font-size:15px; font-weight:bold; }
+  #preview { display:flex; flex-wrap:wrap; gap:12px; }
+
+  /* ===== TEM 100x100mm ===== */
+  .label { width:100mm; height:100mm; background:#fff; border:1px dashed #999; padding:3mm; display:flex; flex-direction:column; overflow:hidden; color:#000; }
+  .l-top { display:flex; justify-content:space-between; align-items:center; border-bottom:0.5mm solid #000; padding-bottom:1.5mm; }
+  .l-top img { height:9mm; }
+  .l-top .date { font-size:9pt; text-align:right; }
+  .l-dest-cap { font-size:8pt; margin-top:1.5mm; }
+  .l-dest { font-size:17pt; font-weight:bold; line-height:1.1; max-height:13mm; overflow:hidden; }
+  .l-kho { font-size:11pt; margin-top:0.5mm; }
+  .l-kho b { font-size:15pt; }
+  .l-prod { border-top:0.3mm solid #000; margin-top:1.5mm; padding-top:1.5mm; font-size:10pt; line-height:1.2; max-height:10mm; overflow:hidden; }
+  .l-bar { text-align:center; margin-top:1mm; }
+  .l-bar svg { width:80mm; height:15mm; }
+  .l-bottom { margin-top:auto; display:flex; border-top:0.5mm solid #000; padding-top:1.5mm; align-items:flex-end; }
+  .l-qty { flex:1; font-size:11pt; }
+  .l-qty b { font-size:16pt; }
+  .l-note { font-size:9pt; margin-top:0.5mm; }
+  .l-kien { text-align:right; }
+  .l-kien .cap { font-size:9pt; }
+  .l-kien .v { font-size:30pt; font-weight:bold; line-height:1; }
+
+  @media print {
+    @page { size: 100mm 100mm; margin: 0; }
+    body { background:#fff; }
+    header, main > .card, .noprint { display:none !important; }
+    main { padding:0; }
+    #preview { display:block; }
+    .label { border:0; page-break-after:always; break-after:page; }
+    .label:last-child { page-break-after:auto; break-after:auto; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <img src="logo.jpg" alt="Thợ Điện máy XANH">
+  <h1>In tem 100 x 100</h1>
+</header>
+<main>
+  <div class="card">
+    <div class="row">
+      <label>Google Sheet ID / link:</label>
+      <input type="text" id="sheetId">
+      <button id="btnLoad">Tải data từ Google Sheet</button>
+      <span>hoặc</span>
+      <label class="row"><button class="alt" type="button" onclick="document.getElementById('file').click()">Chọn file Excel</button>
+      <input type="file" id="file" accept=".xlsx,.xls,.csv" hidden></label>
+    </div>
+    <div class="msg">Sheet1: Mã kho | Mã sản phẩm | Tên sản phẩm | Số lượng SP | Số kiện | Ghi chú — Sheet2: Mã kho | Kho phát cuối | Địa chỉ</div>
+    <div id="msg" class="msg"></div>
+  </div>
+
+  <div class="card" id="dataCard" style="display:none">
+    <div class="row" style="justify-content:space-between">
+      <div class="row">
+        <label>Lọc mã kho:</label>
+        <select id="filterKho"><option value="">Tất cả</option></select>
+        <label>Ngày in:</label>
+        <input type="date" id="printDate">
+      </div>
+      <div class="row">
+        <span class="stat" id="stat"></span>
+        <button class="print" id="btnPrint">🖨 In tem</button>
+      </div>
+    </div>
+    <div class="tablewrap" style="margin-top:10px">
+      <table>
+        <thead><tr><th><input type="checkbox" id="chkAll" checked></th><th>Mã kho</th><th>Kho phát cuối</th><th>Mã SP</th><th>Tên SP</th><th class="num">SL SP</th><th class="num">Số kiện</th><th>Ghi chú</th></tr></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="noprint msg" id="previewCap" style="display:none">Xem trước tem (khổ 100x100mm):</div>
+  <div id="preview"></div>
+</main>
+
+<script>
+const DEFAULT_SHEET = '1GJ8CZ55Nytio0QaHDnKDugC1ClPumGidzqaJ8bST7Oo';
+const $ = id => document.getElementById(id);
+let rows = [];   // dữ liệu Sheet1 đã ghép Sheet2
+
+$('sheetId').value = localStorage.getItem('intem_sheet') || DEFAULT_SHEET;
+$('printDate').valueAsDate = new Date();
+
+function norm(s) {
+  return String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/gi, 'd').toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+function esc(s) { return String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function msg(t, err) { $('msg').textContent = t; $('msg').className = 'msg' + (err ? ' err' : ''); }
+
+function parseCSV(text) {
+  const out = []; let row = [], f = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i+1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+    else if (c === '"') q = true;
+    else if (c === ',') { row.push(f); f = ''; }
+    else if (c === '\n') { row.push(f); out.push(row); row = []; f = ''; }
+    else if (c !== '\r') f += c;
+  }
+  if (f !== '' || row.length) { row.push(f); out.push(row); }
+  return out;
+}
+
+// Tìm cột theo tên (không phân biệt dấu/hoa thường)
+function colIdx(header, keys) {
+  const h = header.map(norm);
+  for (const k of keys) { const i = h.findIndex(x => x === k || x.includes(k)); if (i >= 0) return i; }
+  return -1;
+}
+
+function build(s1, s2) {
+  s1 = s1.filter(r => r.some(c => String(c).trim() !== ''));
+  s2 = s2.filter(r => r.some(c => String(c).trim() !== ''));
+  if (!s1.length) throw new Error('Sheet1 không có dữ liệu.');
+  const h1 = s1[0], h2 = s2[0] || [];
+  const c = {
+    kho: colIdx(h1, ['makho']), masp: colIdx(h1, ['masanpham', 'masp']), ten: colIdx(h1, ['tensanpham', 'tensp']),
+    sl: colIdx(h1, ['soluongsp', 'soluong', 'slsp']), kien: colIdx(h1, ['sokien', 'kien']), note: colIdx(h1, ['ghichu'])
+  };
+  if (c.kho < 0 || c.kien < 0) throw new Error('Sheet1 thiếu cột "Mã kho" hoặc "Số kiện".');
+  const k2 = colIdx(h2, ['makho']), d2 = colIdx(h2, ['khophatcuoi', 'khophat']), a2 = colIdx(h2, ['diachi']);
+  const map = {};
+  if (k2 >= 0 && d2 >= 0) s2.slice(1).forEach(r => { map[String(r[k2]).trim()] = { name: String(r[d2] ?? '').trim(), addr: a2 >= 0 ? String(r[a2] ?? '').trim() : '' }; });
+  const g = (r, i) => i >= 0 ? String(r[i] ?? '').trim() : '';
+  return s1.slice(1).map(r => {
+    const kho = g(r, c.kho), dest = map[kho];
+    return {
+      kho, masp: g(r, c.masp), ten: g(r, c.ten), sl: g(r, c.sl), note: g(r, c.note),
+      kien: Math.max(1, parseInt(g(r, c.kien)) || 1), dest: dest ? dest.name : '', addr: dest ? dest.addr : '', on: true
+    };
+  });
+}
+
+async function loadSheet() {
+  let id = $('sheetId').value.trim();
+  const m = id.match(/\/d\/([a-zA-Z0-9-_]+)/); if (m) id = m[1];
+  if (!id) return msg('Nhập ID hoặc link Google Sheet.', true);
+  localStorage.setItem('intem_sheet', id);
+  msg('Đang tải...');
+  try {
+    const get = async name => {
+      const r = await fetch(`https://docs.google.com/spreadsheets/d/${id}/gviz/tq?tqx=out:csv&headers=1&sheet=${encodeURIComponent(name)}&t=${Date.now()}`);
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const t = await r.text();
+      if (t.trim().startsWith('<')) throw new Error('Sheet chưa chia sẻ "Bất kỳ ai có đường liên kết đều xem được".');
+      return parseCSV(t);
+    };
+    const [s1, s2] = await Promise.all([get('Sheet1'), get('Sheet2')]);
+    setData(build(s1, s2));
+  } catch (e) {
+    msg('Không tải được Google Sheet: ' + e.message + '\n→ Mở Sheet > Chia sẻ > "Bất kỳ ai có đường liên kết" (Người xem), hoặc dùng nút Chọn file Excel.', true);
+  }
+}
+
+$('file').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    const wb = XLSX.read(await f.arrayBuffer(), { type: 'array' });
+    const pick = (name, i) => wb.Sheets[name] || wb.Sheets[wb.SheetNames[i]];
+    const toArr = ws => ws ? XLSX.utils.sheet_to_json(ws, { header: 1, raw: false, defval: '' }) : [];
+    setData(build(toArr(pick('Sheet1', 0)), toArr(pick('Sheet2', 1))));
+  } catch (err) { msg('Lỗi đọc file: ' + err.message, true); }
+  e.target.value = '';
+};
+
+function setData(d) {
+  rows = d;
+  const khos = [...new Set(rows.map(r => r.kho))].sort();
+  $('filterKho').innerHTML = '<option value="">Tất cả</option>' + khos.map(k => `<option>${esc(k)}</option>`).join('');
+  const miss = [...new Set(rows.filter(r => !r.dest).map(r => r.kho))];
+  msg(`Đã tải ${rows.length} dòng.` + (miss.length ? `\n⚠ Mã kho chưa có trong Sheet2: ${miss.join(', ')}` : ''), miss.length > 0);
+  $('dataCard').style.display = '';
+  render();
+}
+
+function visible() { const f = $('filterKho').value; return rows.filter(r => !f || r.kho === f); }
+
+function render() {
+  const v = visible();
+  $('tbody').innerHTML = v.map(r => `<tr>
+    <td><input type="checkbox" data-i="${rows.indexOf(r)}" ${r.on ? 'checked' : ''}></td>
+    <td>${esc(r.kho)}</td><td>${r.dest ? esc(r.dest) : '<span class="warn">Chưa có</span>'}</td>
+    <td>${esc(r.masp)}</td><td>${esc(r.ten)}</td><td class="num">${esc(r.sl)}</td><td class="num">${r.kien}</td><td>${esc(r.note)}</td></tr>`).join('');
+  $('tbody').querySelectorAll('input').forEach(cb => cb.onchange = () => { rows[cb.dataset.i].on = cb.checked; renderLabels(); });
+  $('chkAll').checked = v.every(r => r.on);
+  renderLabels();
+}
+
+function renderLabels() {
+  const sel = visible().filter(r => r.on);
+  const total = sel.reduce((s, r) => s + r.kien, 0);
+  $('stat').textContent = `${sel.length} dòng • ${total} tem`;
+  $('btnPrint').disabled = total === 0;
+  const d = $('printDate').value ? $('printDate').value.split('-').reverse().join('/') : '';
+  const html = [];
+  sel.forEach(r => {
+    for (let i = 1; i <= r.kien; i++) {
+      html.push(`<div class="label">
+        <div class="l-top"><img src="logo.jpg" alt=""><div class="date">Ngày: <b>${d}</b></div></div>
+        <div class="l-dest-cap">KHO PHÁT CUỐI</div>
+        <div class="l-dest">${esc(r.dest || '(chưa có kho phát cuối)')}</div>
+        <div class="l-kho">Mã kho: <b>${esc(r.kho)}</b>${r.addr ? ' — ' + esc(r.addr) : ''}</div>
+        <div class="l-prod"><b>${esc(r.masp)}</b> ${esc(r.ten)}</div>
+        <div class="l-bar">${r.masp ? `<svg class="bc" data-v="${esc(r.masp)}"></svg>` : ''}</div>
+        <div class="l-bottom">
+          <div class="l-qty">SL sản phẩm: <b>${esc(r.sl)}</b>${r.note ? `<div class="l-note">${esc(r.note)}</div>` : ''}</div>
+          <div class="l-kien"><div class="cap">KIỆN</div><div class="v">${i}/${r.kien}</div></div>
+        </div>
+      </div>`);
+    }
+  });
+  $('preview').innerHTML = html.join('');
+  $('previewCap').style.display = html.length ? '' : 'none';
+  document.querySelectorAll('svg.bc').forEach(s => {
+    try { JsBarcode(s, s.dataset.v, { format: 'CODE128', displayValue: false, margin: 0, height: 50, width: 2 }); } catch (e) {}
+  });
+}
+
+$('btnLoad').onclick = loadSheet;
+$('filterKho').onchange = render;
+$('printDate').onchange = renderLabels;
+$('chkAll').onchange = e => { visible().forEach(r => r.on = e.target.checked); render(); };
+$('btnPrint').onclick = () => window.print();
+loadSheet();
+</script>
+</body>
+</html>
