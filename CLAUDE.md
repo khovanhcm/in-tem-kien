@@ -26,3 +26,4 @@
 - Đọc Google Sheet "In tem 100x100 - Data" id `1GJ8CZ55Nytio0QaHDnKDugC1ClPumGidzqaJ8bST7Oo` (chia sẻ xem bằng link) qua gviz CSV.
 - Sheet1: Mã kho | Mã sản phẩm | Tên sản phẩm | Số lượng SP | Số kiện | Ghi chú. Sheet2: Mã kho | Kho phát cuối | Địa chỉ.
 - Mỗi dòng Sheet1 in N tem (Kiện i/N), ghép Kho phát cuối theo Mã kho; barcode CODE128 mã SP. Có nhập file Excel thay thế.
+- KTT phát cuối: ưu tiên Sheet2; mã kho không có thì lấy từ "5. TUYẾN BHX" (Google Sheet "Xử lý Bill đối tác KDN HCM 2027" id `1E6UVyPEmdrDWVZhnvpmJekn3PQdwz-FBKtz59iRQJg4`). Trang đọc tab "TUYEN BHX" trong sheet data (IMPORTRANGE), lỗi thì dùng `tem-100x100/tuyen-bhx.csv` (bản chụp 12/12/2026, 66 kho).

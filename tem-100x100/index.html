@@ -40,7 +40,7 @@
   .l-top .date { font-size:9pt; text-align:right; }
   .l-dest-cap { font-size:8pt; margin-top:1.5mm; }
   .l-dest { font-size:17pt; font-weight:bold; line-height:1.1; max-height:13mm; overflow:hidden; }
-  .l-kho { font-size:11pt; margin-top:0.5mm; }
+  .l-kho { font-size:10pt; margin-top:0.5mm; max-height:9mm; overflow:hidden; line-height:1.15; }
   .l-kho b { font-size:15pt; }
   .l-prod { border-top:0.3mm solid #000; margin-top:1.5mm; padding-top:1.5mm; font-size:10pt; line-height:1.2; max-height:10mm; overflow:hidden; }
   .l-bar { text-align:center; margin-top:1mm; }
@@ -79,7 +79,7 @@
       <label class="row"><button class="alt" type="button" onclick="document.getElementById('file').click()">Chọn file Excel</button>
       <input type="file" id="file" accept=".xlsx,.xls,.csv" hidden></label>
     </div>
-    <div class="msg">Sheet1: Mã kho | Mã sản phẩm | Tên sản phẩm | Số lượng SP | Số kiện | Ghi chú — Sheet2: Mã kho | Kho phát cuối | Địa chỉ</div>
+    <div class="msg">Sheet1: Mã kho | Mã sản phẩm | Tên sản phẩm | Số lượng SP | Số kiện | Ghi chú — Sheet2: Mã kho | Kho phát cuối | Địa chỉ — mã kho không có ở Sheet2 thì tự lấy KTT Phát cuối từ "5. TUYẾN BHX"</div>
     <div id="msg" class="msg"></div>
   </div>
 
@@ -98,7 +98,7 @@
     </div>
     <div class="tablewrap" style="margin-top:10px">
       <table>
-        <thead><tr><th><input type="checkbox" id="chkAll" checked></th><th>Mã kho</th><th>Kho phát cuối</th><th>Mã SP</th><th>Tên SP</th><th class="num">SL SP</th><th class="num">Số kiện</th><th>Ghi chú</th></tr></thead>
+        <thead><tr><th><input type="checkbox" id="chkAll" checked></th><th>Mã kho</th><th>KTT phát cuối</th><th>Mã SP</th><th>Tên SP</th><th class="num">SL SP</th><th class="num">Số kiện</th><th>Ghi chú</th></tr></thead>
         <tbody id="tbody"></tbody>
       </table>
     </div>
@@ -112,6 +112,31 @@
 const DEFAULT_SHEET = '1GJ8CZ55Nytio0QaHDnKDugC1ClPumGidzqaJ8bST7Oo';
 const $ = id => document.getElementById(id);
 let rows = [];   // dữ liệu Sheet1 đã ghép Sheet2
+let bhxMap = {};  // dự phòng: sheet "5. TUYẾN BHX" (Mã kho -> KTT Phát cuối)
+let bhxSrc = '';
+
+function makeBhx(arr) {
+  const m = {};
+  if (!arr || !arr.length) return m;
+  const h = arr[0], k = colIdx(h, ['makho']), t = colIdx(h, ['tenkho']), d = colIdx(h, ['kttphatcuoi', 'phatcuoi']);
+  if (k < 0 || d < 0) return m;
+  arr.slice(1).forEach(r => {
+    const key = String(r[k] ?? '').trim(), v = String(r[d] ?? '').trim();
+    if (key && v && !m[key]) m[key] = { name: v, ten: t >= 0 ? String(r[t] ?? '').trim() : '' };
+  });
+  return m;
+}
+async function loadBhx(id) {
+  // 1) Tab "TUYEN BHX" trong sheet data (IMPORTRANGE từ "Xử lý Bill đối tác KDN HCM 2027" > 5. TUYẾN BHX)
+  try {
+    const r = await fetch(`https://docs.google.com/spreadsheets/d/${id}/gviz/tq?tqx=out:csv&headers=1&sheet=${encodeURIComponent('TUYEN BHX')}&t=${Date.now()}`);
+    const t = await r.text();
+    if (r.ok && !t.trim().startsWith('<')) { const m = makeBhx(parseCSV(t)); if (Object.keys(m).length) return { m, src: 'Google Sheet' }; }
+  } catch (e) {}
+  // 2) File dự phòng trong repo
+  try { const r = await fetch('tuyen-bhx.csv?t=' + Date.now()); if (r.ok) return { m: makeBhx(parseCSV(await r.text())), src: 'file dự phòng' }; } catch (e) {}
+  return { m: {}, src: '' };
+}
 
 $('sheetId').value = localStorage.getItem('intem_sheet') || DEFAULT_SHEET;
 $('printDate').valueAsDate = new Date();
@@ -158,10 +183,14 @@ function build(s1, s2) {
   if (k2 >= 0 && d2 >= 0) s2.slice(1).forEach(r => { map[String(r[k2]).trim()] = { name: String(r[d2] ?? '').trim(), addr: a2 >= 0 ? String(r[a2] ?? '').trim() : '' }; });
   const g = (r, i) => i >= 0 ? String(r[i] ?? '').trim() : '';
   return s1.slice(1).map(r => {
-    const kho = g(r, c.kho), dest = map[kho];
+    const kho = g(r, c.kho);
+    let dest = map[kho] && map[kho].name ? map[kho] : null;   // ưu tiên Sheet2
+    const bx = bhxMap[kho];
+    if (!dest && bx) dest = { name: bx.name, addr: '' };      // không có thì lấy 5. TUYẾN BHX
     return {
       kho, masp: g(r, c.masp), ten: g(r, c.ten), sl: g(r, c.sl), note: g(r, c.note),
-      kien: Math.max(1, parseInt(g(r, c.kien)) || 1), dest: dest ? dest.name : '', addr: dest ? dest.addr : '', on: true
+      kien: Math.max(1, parseInt(g(r, c.kien)) || 1), dest: dest ? dest.name : '', addr: dest ? dest.addr : '',
+      tenKho: bx ? bx.ten : '', src: map[kho] && map[kho].name ? 'Sheet2' : (bx ? 'TUYẾN BHX' : ''), on: true
     };
   });
 }
@@ -180,7 +209,8 @@ async function loadSheet() {
       if (t.trim().startsWith('<')) throw new Error('Sheet chưa chia sẻ "Bất kỳ ai có đường liên kết đều xem được".');
       return parseCSV(t);
     };
-    const [s1, s2] = await Promise.all([get('Sheet1'), get('Sheet2')]);
+    const [s1, s2, bx] = await Promise.all([get('Sheet1'), get('Sheet2'), loadBhx(id)]);
+    bhxMap = bx.m; bhxSrc = bx.src;
     setData(build(s1, s2));
   } catch (e) {
     msg('Không tải được Google Sheet: ' + e.message + '\n→ Mở Sheet > Chia sẻ > "Bất kỳ ai có đường liên kết" (Người xem), hoặc dùng nút Chọn file Excel.', true);
@@ -190,6 +220,7 @@ async function loadSheet() {
 $('file').onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
   try {
+    if (!Object.keys(bhxMap).length) { const bx = await loadBhx(DEFAULT_SHEET); bhxMap = bx.m; bhxSrc = bx.src; }
     const wb = XLSX.read(await f.arrayBuffer(), { type: 'array' });
     const pick = (name, i) => wb.Sheets[name] || wb.Sheets[wb.SheetNames[i]];
     const toArr = ws => ws ? XLSX.utils.sheet_to_json(ws, { header: 1, raw: false, defval: '' }) : [];
@@ -203,7 +234,9 @@ function setData(d) {
   const khos = [...new Set(rows.map(r => r.kho))].sort();
   $('filterKho').innerHTML = '<option value="">Tất cả</option>' + khos.map(k => `<option>${esc(k)}</option>`).join('');
   const miss = [...new Set(rows.filter(r => !r.dest).map(r => r.kho))];
-  msg(`Đã tải ${rows.length} dòng.` + (miss.length ? `\n⚠ Mã kho chưa có trong Sheet2: ${miss.join(', ')}` : ''), miss.length > 0);
+  const nb = rows.filter(r => r.src === 'TUYẾN BHX').length;
+  msg(`Đã tải ${rows.length} dòng.` + (nb ? ` ${nb} dòng lấy KTT phát cuối từ 5. TUYẾN BHX (${bhxSrc}).` : '') +
+      (miss.length ? `\n⚠ Mã kho không có trong Sheet2 lẫn 5. TUYẾN BHX: ${miss.join(', ')}` : ''), miss.length > 0);
   $('dataCard').style.display = '';
   render();
 }
@@ -214,7 +247,7 @@ function render() {
   const v = visible();
   $('tbody').innerHTML = v.map(r => `<tr>
     <td><input type="checkbox" data-i="${rows.indexOf(r)}" ${r.on ? 'checked' : ''}></td>
-    <td>${esc(r.kho)}</td><td>${r.dest ? esc(r.dest) : '<span class="warn">Chưa có</span>'}</td>
+    <td>${esc(r.kho)}</td><td>${r.dest ? esc(r.dest) + (r.src === 'TUYẾN BHX' ? ' <small style="color:#667">(BHX)</small>' : '') : '<span class="warn">Chưa có</span>'}</td>
     <td>${esc(r.masp)}</td><td>${esc(r.ten)}</td><td class="num">${esc(r.sl)}</td><td class="num">${r.kien}</td><td>${esc(r.note)}</td></tr>`).join('');
   $('tbody').querySelectorAll('input').forEach(cb => cb.onchange = () => { rows[cb.dataset.i].on = cb.checked; renderLabels(); });
   $('chkAll').checked = v.every(r => r.on);
@@ -232,9 +265,9 @@ function renderLabels() {
     for (let i = 1; i <= r.kien; i++) {
       html.push(`<div class="label">
         <div class="l-top"><img src="logo.jpg" alt=""><div class="date">Ngày: <b>${d}</b></div></div>
-        <div class="l-dest-cap">KHO PHÁT CUỐI</div>
-        <div class="l-dest">${esc(r.dest || '(chưa có kho phát cuối)')}</div>
-        <div class="l-kho">Mã kho: <b>${esc(r.kho)}</b>${r.addr ? ' — ' + esc(r.addr) : ''}</div>
+        <div class="l-dest-cap">KTT PHÁT CUỐI</div>
+        <div class="l-dest">${esc(r.dest || '(chưa có KTT phát cuối)')}</div>
+        <div class="l-kho">Mã kho: <b>${esc(r.kho)}</b>${r.tenKho ? ' — ' + esc(r.tenKho) : ''}${r.addr ? ' — ' + esc(r.addr) : ''}</div>
         <div class="l-prod"><b>${esc(r.masp)}</b> ${esc(r.ten)}</div>
         <div class="l-bar">${r.masp ? `<svg class="bc" data-v="${esc(r.masp)}"></svg>` : ''}</div>
         <div class="l-bottom">
